@@ -63,3 +63,24 @@ app.get("/api/paiements/:id", (req, res) => {
 
   return res.status(200).json(paiement);
 });
+app.get("/api/paiements/:id/recu", (req, res) => {
+  const paiement = Array.from(paiements.values()).find(
+    (element) => element.id === req.params.id
+  );
+
+  if (!paiement) {
+    return res.status(404).json({
+      erreur: "PAIEMENT_INTROUVABLE",
+      message: "Aucun paiement ne correspond à cet identifiant."
+    });
+  }
+
+  return res.status(200).json({
+    numeroRecu: `RECU-${paiement.id}`,
+    paiementId: paiement.id,
+    commandeId: paiement.commandeId,
+    montant: paiement.montant,
+    devise: paiement.devise,
+    statut: paiement.statut
+  });
+});
