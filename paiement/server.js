@@ -49,3 +49,17 @@ app.post("/api/paiements", (req, res) => {
   paiements.set(cle, paiement);
   return res.status(201).json(paiement);
 });
+app.get("/api/paiements/:id", (req, res) => {
+  const paiement = Array.from(paiements.values()).find(
+    (element) => element.id === req.params.id
+  );
+
+  if (!paiement) {
+    return res.status(404).json({
+      erreur: "PAIEMENT_INTROUVABLE",
+      message: "Aucun paiement ne correspond à cet identifiant."
+    });
+  }
+
+  return res.status(200).json(paiement);
+});
