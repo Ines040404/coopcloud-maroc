@@ -1,0 +1,34 @@
+services:
+  paiement-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: paiement
+      POSTGRES_USER: paiement
+      POSTGRES_PASSWORD: ${PAIEMENT_DB_PASSWORD:?Définir PAIEMENT_DB_PASSWORD dans .env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - paiement-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paiement -d paiement"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  stock-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: stock
+      POSTGRES_USER: stock
+      POSTGRES_PASSWORD: ${STOCK_DB_PASSWORD:?Définir STOCK_DB_PASSWORD dans .env}
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - stock-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stock -d stock"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  paiement-data:
+  stock-data:
