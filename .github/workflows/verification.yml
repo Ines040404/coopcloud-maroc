@@ -1,0 +1,26 @@
+name: Vérifier CoopCloud Maroc
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+  conteneurs:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        composant: [front, paiement, stock, commandes, produits]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t tiziri-${{ matrix.composant }} ./${{ matrix.composant }}

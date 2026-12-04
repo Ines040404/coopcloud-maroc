@@ -1,0 +1,58 @@
+.payment-form {
+  margin-top: 2rem;
+  padding: 1.8rem;
+  border: 1px solid var(--line);
+  background: #fffdf7;
+}
+.payment-form h2 {
+  font-size: 2rem;
+}
+.payment-form fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.payment-form legend {
+  font-size: 0.9rem;
+  padding: 0 0 1rem;
+  font-weight: 500;
+}
+.payment-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 1.2rem;
+}
+.payment-note,
+.demo-card-help {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.demo-card-help {
+  overflow-wrap: anywhere;
+}
+.payment-note {
+  margin: 1rem 0 1.5rem;
+}
+.resume-payment {
+  margin-top: 1.5rem;
+}
+.account-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .payment-form {
+    padding: 1rem;
+  }
+  .payment-grid {
+    grid-template-columns: 1fr;
+  }
+  .account-label {
+    display: none;
+  }
+}
