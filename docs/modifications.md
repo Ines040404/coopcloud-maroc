@@ -46,7 +46,7 @@ Un mode local distinct permet de tester sans tenant configuré. Il délivre des 
 
 ## Données et déploiement
 
-Le lancement local utilise quatre bases SQLite persistantes pour permettre un essai immédiat. Les adaptateurs de production permettent PostgreSQL, MySQL et SQL Server selon le service. Le stockage des agrégats est décrit dans `donnees.md`.
+Le lancement local utilise quatre bases SQLite persistantes pour permettre un essai immédiat. Les adaptateurs de production permettent PostgreSQL, MySQL et SQL Server selon le service. Le stockage relationnel et la migration sont décrits dans `donnees.md`.
 
 Chaque composant possède un Dockerfile. Le Front est servi par Nginx avec reprise des routes React. Les API écoutent le port 3000 en conteneur. Le pipeline GitHub Actions installe les dépendances, exécute les tests, compile le Front et vérifie les cinq constructions Docker. La publication vers vos registres et clouds se configure après choix des comptes et destinations.
 
@@ -54,6 +54,11 @@ Chaque composant possède un Dockerfile. Le Front est servi par Nginx avec repri
 
 Les tests automatisés couvrent les échanges réels entre les quatre API avec stockage SQLite local. Le build de production du Front est également vérifié. Le compte-rendu final de livraison précise le nombre de tests passés et les vérifications visuelles réalisées.
 
-Les adaptateurs des bases cloud, les images Docker et la connexion Entra ID nécessitent une vérification d’intégration avec vos ressources. Les secrets et identifiants ne sont pas encore fournis. Le moteur Docker était arrêté pendant la préparation. Le cloud de Stock reste à choisir.
+Les moteurs SQL et images Docker ont fait l'objet de contrôles locaux pour la version 4 (voir `verification.md`). Les connexions aux bases managées des fournisseurs et à Entra ID nécessitent encore une vérification d'intégration avec vos ressources et secrets. Le cloud de Stock reste à choisir.
 
 Les réservations sans paiement restent présentes et disponibles dans le suivi du client. La reprise est prévue après une panne. Un futur besoin d’annulation volontaire ou d’expiration automatique demanderait un accord métier et des routes complémentaires. Les opérations de stock du gestionnaire modifient la disponibilité actuelle et doivent tenir compte des réservations en cours.
+
+
+## Version 4 : tables relationnelles
+
+Paiement, Stock, Commandes et Produits utilisent des tables métier, des contraintes SQL et une migration transactionnelle depuis service_state. Les contrats API et le Front sont conservés. Voir donnees.md et livraison-v4.md.

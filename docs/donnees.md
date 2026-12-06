@@ -1,36 +1,44 @@
-# Données et transactions
+# Données relationnelles et migration — version 4
 
-Chaque API possède son propre stockage et ignore les bases des autres. Tous les accès passent par `repository.js`. Le code métier demande `read()` pour un instantané et `transaction(fn)` pour une mutation synchrone.
+Chaque service possède sa propre base et ses identifiants. Il ne consulte jamais la base d'un autre service. Les références externes (`produit_id`, `client_oid`, `paiement_id`) restent des identifiants échangés par API ; aucune clé étrangère ne traverse les clouds.
 
-## Moteurs
+| Service | Local | Cloud prévu | Tables métier |
+| --- | --- | --- | --- |
+| Paiement | SQLite | PostgreSQL / AWS RDS | `paiements` |
+| Stock | SQLite | PostgreSQL / fournisseur à choisir | `stocks`, `reservations`, `reservation_lignes`, `alertes` |
+| Commandes | SQLite | SQL Server / Azure SQL | `commandes`, `commande_lignes` |
+| Produits | SQLite | MySQL / Oracle Cloud | `produits`, `cooperative` |
 
-| Service | Démonstration locale | Déploiement prévu |
-| --- | --- | --- |
-| Paiement | SQLite | PostgreSQL |
-| Stock | SQLite | PostgreSQL |
-| Commandes | SQLite | SQL Server et Azure SQL |
-| Produits | SQLite | MySQL |
+## Tables et colonnes
 
-Le repository crée une table `service_state` contenant `id` et `payload`. L’unique ligne du service a l’identifiant 1. Le payload est un document JSON sérialisé. Le schéma initial est créé une seule fois. Les redémarrages gardent les données déjà enregistrées. La modification de `catalogue.json` affecte uniquement une base nouvelle.
+- `paiements` : `id` (clé primaire), `commande_id` (unique), `client_oid`, `montant` (DECIMAL), `devise`, `mode`, `statut`, `cree_le`. Chaque résultat accepté ou refusé occupe une ligne. Le calcul applicatif reste en centimes entiers ; `montantCentimes` est reconstruit depuis le montant SQL, sans duplication.
+- `stocks` : `produit_id` (clé primaire), `nom`, `quantite`, `seuil`.
+- `reservations` : `commande_id` (clé primaire), `statut`.
+- `reservation_lignes` : `commande_id`, `produit_id`, `quantite`, clé primaire composée et clés étrangères locales vers `reservations` et `stocks`.
+- `alertes` : `id`, `produit_id` (clé étrangère locale), `nom`, `quantite_restante`, `seuil`, `date_alerte`, `lue`. Les alertes appartiennent uniquement à Stock.
+- `commandes` : `id`, `client_oid`, `montant`, `statut`, `cree_le`, `mode`, `paiement_id`.
+- `commande_lignes` : `commande_id`, `produit_id`, `nom`, `quantite`, `prix`, clé primaire composée et clé étrangère vers `commandes`. Le prix historique est conservé. `demande` de l'API est reconstruite depuis les lignes, sans document JSON.
+- `produits` : `id`, `slug` facultatif, `nom`, `description`, `ingredients`, `categorie`, `format`, `prix`, `image_url`, `actif`. Un produit désactivé reste conservé.
+- `cooperative` : une ligne de présentation (`id=1`, `nom`, `presentation`, `histoire`, `contact`). C'est une vraie table avec ses colonnes, et non un document JSON.
 
-SQLite utilise `BEGIN IMMEDIATE`, PostgreSQL et MySQL utilisent une transaction avec `SELECT ... FOR UPDATE`, SQL Server utilise une transaction sérialisable et les verrous `UPDLOCK,HOLDLOCK`. Les mutations d’un même service sont donc sérialisées. Cela assure qu’une réservation concurrente respecte la disponibilité et qu’un paiement rejoué conserve son résultat. Le verrouillage porte sur tout l’agrégat. Ce modèle convient au prototype pédagogique. Les recherches et mutations d’une grande boutique demanderaient une évolution du schéma.
+Chaque base contient aussi `repository_meta(id, version)`, une table technique de suivi de migration. Les fichiers `schema.sql` dans chaque service exposent le DDL du moteur cloud prévu. Le démarrage crée les tables manquantes : le compte d'installation doit avoir ces autorisations. Aucun secret de connexion n'est inclus dans le schéma.
 
-## Paiements
+## Migration depuis les anciennes versions
 
-Le document contient `paiements`. Chaque paiement possède `id`, `commandeId`, `clientOid`, `montant`, `montantCentimes`, `devise`, `mode`, `statut` et `creeLe`. Les calculs sont effectués en centimes entiers. Les montants supérieurs à deux décimales sont rejetés avant enregistrement. L’unicité par `commandeId` est contrôlée sous verrou transactionnel. Le résultat, y compris un refus, survit au redémarrage.
+1. Arrêter toutes les anciennes instances du service et sauvegarder sa base avant remplacement du code. Ne pas faire tourner v3 et v4 simultanément contre la même base.
+2. Remplacer le code, sans effacer le fichier SQLite ou la base cloud.
+3. Au premier démarrage, les tables métier sont créées. Si `service_state` contient sa ligne 1, son ancien JSON est importé dans les tables dans une transaction. Sinon, une base neuve reçoit les données initiales.
+4. Après succès, `repository_meta.version` passe à 1. Les démarrages suivants utilisent uniquement les tables métier, sans réimportation ni réinitialisation.
+5. La table `service_state` est conservée intacte comme archive et ne reçoit plus d'écriture. Elle n'existe pas dans une base neuve. Ne pas l'utiliser pour consulter les données actuelles.
 
-## Stock
+Si la migration échoue (données invalides, doublons, références absentes), les écritures sont annulées et le service refuse de démarrer. Corriger la source après sauvegarde ; ne pas effacer les données pour contourner l'erreur. Des tables métier remplies sans métadonnée de version demandent une reprise manuelle pour éviter un écrasement silencieux.
 
-Le document contient `stocks`, `reservations` et `alertes`. Un stock est identifié par le `produitId` de Produits. La quantité représente les unités encore disponibles à la vente. Une réservation soustrait les quantités dans une transaction couvrant toutes les lignes. Elle crée ou actualise une alerte non lue lorsque la disponibilité atteint le seuil. La confirmation conserve les quantités déjà soustraites. La libération les restitue et actualise l’alerte.
+## Transactions et limites
 
-## Commandes
+Les accès sont dans `repository.js`, `schema.js`, `relational-schema.js` et `sql-engine.js`, présents dans chaque dossier pour construire des images Docker indépendantes. Les routes et réponses API restent identiques. `read()` reconstruit les objets attendus et `transaction(fn)` écrit uniquement les lignes ajoutées, supprimées ou modifiées. Les clés primaires, contraintes d'unicité, CHECK et clés étrangères protègent les données SQL.
 
-Le document contient `commandes`. Le client génère l’UUID de création et le passe dans `Idempotency-Key`. Le prix est lu depuis Produits et conservé dans chaque ligne de commande pour préserver l’historique. Les états `reservation_en_cours` et `paiement_en_cours` permettent de reprendre les échanges après une erreur réseau. Les routes distantes sont rejouables. Les appels réseau restent hors des transactions de base.
+Les opérations d'un service sont encore sérialisées pour préserver les mutations couvrant plusieurs lignes : SQLite `BEGIN IMMEDIATE`, PostgreSQL verrou consultatif transactionnel, MySQL verrou `FOR UPDATE` sur la ligne de métadonnées, SQL Server `sp_getapplock` transactionnel. Une réservation et toutes ses lignes sont atomiques, y compris si deux instances cloud accèdent à la même base. Aucun appel réseau n'est effectué sous ce verrou.
 
-## Produits
+Limite assumée : le repository charge encore les lignes du service pour reconstruire les objets et utilise un verrou global par service. Le stockage est bien relationnel ; une forte charge demandera des requêtes ciblées et des verrous plus fins. Le catalogue de démonstration compte 15 produits.
 
-Le document contient `produits` et `cooperative`. Chaque produit est désactivé sans suppression pour conserver les références historiques. Une nouvelle référence doit recevoir une ligne de stock depuis l’espace gestionnaire.
-
-## Sauvegarde
-
-En production, activez les sauvegardes et la politique de rétention du fournisseur de la base. Conservez `.data/` uniquement sur votre ordinateur pendant la démonstration locale. Les fichiers SQLite et secrets locaux sont exclus du ZIP livré et de Git. Le fichier `compose.yaml` utilise des volumes nommés pour les deux bases PostgreSQL locales.
+En production, activer TLS (`DB_SSL=true`) et les sauvegardes du fournisseur. PostgreSQL et MySQL acceptent `DB_SSL_CA` (chemin du certificat d'autorité PEM fourni par l'hébergeur) si nécessaire pour vérifier leur certificat. Monter ce fichier dans le conteneur et configurer son chemin. Garder `DB_TRUST_CERT` absent/false ; cette option sert uniquement aux tests SQL Server locaux à certificat autosigné. `.data/`, `.env`, mots de passe et données utilisateur sont exclus de Git et du ZIP.

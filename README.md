@@ -57,7 +57,7 @@ Les commandes `npm ci`, `npm run dev`, `npm test` et `npm run build` se lancent 
 
 Consultez `docs/cloud.md` et `docs/modifications.md`. Les identifiants Entra ID, domaines, adresses des bases et clés sont à renseigner avec B. Les `.env` et les données locales sont exclus de Git. Le lanceur local génère ses secrets dans `.data/`.
 
-La base de chaque service contient un agrégat JSON dans une ligne SQL, modifié dans une transaction avec verrou. Ce choix simplifie ce prototype à petit catalogue et préserve l’atomicité des réservations et paiements. Une charge élevée nécessiterait des tables métier normalisées et des verrous plus fins. Voir `docs/donnees.md` pour les détails.
+Les quatre services utilisent des tables métier relationnelles dans leurs bases indépendantes. Les anciennes données service_state sont migrées une seule fois. Voir docs/donnees.md et docs/livraison-v4.md pour les schémas, la migration et les limites de concurrence.
 
 ## Source et licence
 
